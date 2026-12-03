@@ -389,6 +389,9 @@ aside.drawer.abierto{transform:none}
 .ccp-fila .linea{grid-column:1 / -1;font-size:12.5px;color:var(--muted);border-left:3px solid var(--gold);padding-left:8px}
 .ccp-fila .quitar{width:34px;height:34px;padding:0;display:grid;place-items:center}
 @media (max-width:760px){.ccp-fila{grid-template-columns:1fr}.ccp-fila .dir{grid-template-columns:1fr}}
+.directo-box{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;border:2px solid #b3261e;background:color-mix(in srgb,#b3261e 7%,var(--surface));cursor:pointer}
+.directo-box input{margin-top:4px;width:18px;height:18px;accent-color:#b3261e;flex:none}
+.directo-box b{display:block;color:#b3261e;font-size:14.5px}.directo-box small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
 .consulta{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:16px;display:grid;gap:14px;margin-bottom:14px;box-shadow:0 4px 18px rgba(0,0,0,.04)}
 .consulta .fila{display:grid;gap:8px}
 .consulta .lbl{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
@@ -628,7 +631,7 @@ tr.fila-urg td{background:color-mix(in srgb,#b3261e 6%,transparent)}
    CAPA DE DATOS · google.script.run en Apps Script · simulación fuera de él
    ====================================================================== */
 /* ----------------------------------------------------------------------
-   VERSIÓN WEB (GitHub Pages) · SIRCO v5.0
+   VERSIÓN WEB (GitHub Pages) · SIRCO v5.1
    Pegue aquí la liga /exec de la implementación de Apps Script (Implementar ›
    Administrar implementaciones › URL de la aplicación web). La misma página
    sigue funcionando dentro de Apps Script sin cambiar nada.
@@ -839,6 +842,8 @@ const fmtLargo = iso => { if (!iso) return '—'; const d = new Date(iso); retur
 const pill = e => `<span class="pill" style="--c:var(${E_COLOR[e] || '--st-can'})">${esc(e || '—')}</span>`;
 const fmtDist = r => (cfgc().formatosDistrito || {})[r.origen];
 const numDoc = r => { const [n, a] = String(r.folio).split('/'); return (fmtDist(r) || cfgc().formato).replace('{N}', n).replace('{A}', a); };
+const esDirectoU = u => ((u && u.roles) || []).some(x => /^(directo|emisi[oó]n directa)$/i.test(String(x).trim()));
+const esDirecto = () => !!(S.boot && esDirectoU(me()));
 const esDistrito = r => r.origen && r.origen !== (S.boot.origenCentral || 'Nivel Central');
 function stamp(r, big){
   if (r.folio){ const [n, a] = String(r.folio).split('/'); const fd = fmtDist(r), base = fd ? fd.split('-{N}')[0] : 'CESNSPM', pre = { OFICIO:base, NOTA:'NI · ' + base, MEMO:'MEM · ' + base }[r.tipo]; return `<span class="stamp${big ? ' big' : ''}"><small>${pre}${r.urgente ? ' · URGENTE' : ''}</small><span>${esc(n)}/${esc(a)}</span></span>`; }
@@ -960,7 +965,7 @@ function paper(r){
   const num = r.folio ? `<b class="ph">${esc(numDoc(r))}</b>` : ph('NUMERO');
   const fecha = r.folio && r.fAutorizacion ? esc(fecha2(r.fAutorizacion)) : ph('FECHA');
   const rub = (quien, hecho, marca) => !dist ? '' : `<span class="rub">${hecho ? (rd[quien] ? `<img src="${rd[quien]}" alt="Rúbrica">` : '<em>rúbrica</em>') : `<em>{{${marca}}}</em>`}</span>`;
-  const rev = r.reviso ? esc(r.reviso) : ph('REVISO'), aut = r.autorizo ? esc(r.autorizo) : ph('AUTORIZO');
+  const rev = r.reviso ? esc(r.reviso) : (r.folio && r.autorizo ? '' : ph('REVISO')), aut = r.autorizo ? esc(r.autorizo) : ph('AUTORIZO');
   return `<div class="ofc" aria-label="Vista previa en el formato oficial">
     <div class="hd">${src ? `<img src="${src}" alt="">` : '<span class="lg-empty">Logotipos institucionales</span>'}<div class="dg">${esc(S.boot.institucion)}</div></div>
     <div class="gap"></div>
@@ -1293,6 +1298,15 @@ function firmantesDe(origen){ const f = S.boot.firmantes.filter(x => x.area === 
 VIEWS.nuevo = () => {
   const b = S.boot, t = S.nuevo.tipo;
   const origen = S.nuevo.origen;
+  if (S.ultima && S.ultima.folio){
+    const r = S.ultima;
+    return `<div class="view-head"><div><h2>Oficio emitido · ${esc(numDoc(r))}</h2><p>Emisión directa (urgente): sin cola ni horario de cortes. Revisó y autorizó se asignaron automáticamente. Imprime desde el PDF, recaba la firma, entrega y carga el acuse.</p></div></div>
+    <div class="cmp"><div class="panel" style="display:grid;gap:16px;justify-items:stretch">${stamp(r, true)}
+      <dl class="kv"><dt>Tipo</dt><dd>${TIPO_ETQ[r.tipo]} · urgente</dd><dt>Origen</dt><dd>${esc(r.origen)}</dd><dt>Asunto</dt><dd>${esc(r.asunto)}</dd><dt>Revisó</dt><dd>${esc(r.reviso || '—')}</dd><dt>Autorizó</dt><dd>${esc(r.autorizo || '')}</dd></dl>
+      ${bloqueImprimir(r, true)}
+      <div class="btns"><button class="btn" data-open="${esc(key(r))}">Ver detalle</button><button class="btn" data-act="otro">Registrar otra</button></div></div>
+      <div><h4 style="margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Vista previa</h4>${paper(r)}</div></div>`;
+  }
   if (S.ultima){
     const r = S.ultima;
     return `<div class="view-head"><div><h2>Solicitud registrada</h2><p>${valida(r) ? `Aún no tiene número; se asigna al autorizar. Redacta el documento y envíalo a la cola de revisión dentro del horario de ingreso (${pad2(cfgc().cortes.INGRESO.ini)}:00–${cfgc().cortes.INGRESO.fin}:00).` : 'Aún no tiene número. Redacta el documento y emítelo: el número se asigna en ese momento, sin revisión ni autorización.'}</p></div></div>
@@ -1313,6 +1327,8 @@ VIEWS.nuevo = () => {
     <div class="resumen-tdo"><div><span class="chip">${ICO_TDO(t)} ${esc(TIPO_ETQ[t])}</span> emitido desde <span class="chip">${esc(origen)}</span>
         <span class="hint" style="display:block;margin-top:4px">${origen !== b.origenCentral ? 'Distrito sanitario: se insertarán las rúbricas de quien revisa y de quien autoriza.' : 'Nivel Central: firma autógrafa sin rúbricas insertadas.'} Formato de número: <b>${esc(formatoEj(t, origen))}</b></span></div>
       <button type="button" class="btn sm" data-act="cambiar-tdo">Cambiar tipo u origen</button><input type="hidden" id="nOrigen" value="${esc(origen)}"></div>
+    ${t === 'OFICIO' && esDirecto() ? `<label class="directo-box"><input type="checkbox" id="nDirecto" ${S.nuevo.directo !== false ? 'checked' : ''}>
+      <span><b>⚡ Oficio urgente · emisión directa</b><small>No pasa por cola ni horario de cortes. Revisó y autorizó se asignan solos: si eres validador(a), autorizas tú y revisa la otra persona; si no, se sortea entre las personas validadoras. ${m === 'plantilla' ? 'El número se asigna al registrar y se genera el PDF para firma.' : 'Al cargar tu Word o PDF en el detalle se asigna el número.'} Desmarca si quieres que siga el flujo normal.</small></span></label>` : ''}
     <div class="field"><label>¿Cómo vas a redactar?</label><div class="seg" role="group" aria-label="Modo">
       <button type="button" data-modo="plantilla" aria-pressed="${m === 'plantilla'}" ${hayPlantilla ? '' : 'disabled title="Plantilla no configurada"'}>Plantilla oficial en Google Docs (recomendado)</button><button type="button" data-modo="archivo" aria-pressed="${m === 'archivo'}">Subir Word o PDF</button></div>
       ${hayPlantilla ? '' : `<span class="hint" style="color:var(--warn,#a15c00)">La plantilla de ${esc(TIPO_ETQ[t] || t)} para ${esc(origen)} aún no está configurada; por ahora suba su Word o PDF. Administración: menú «Registro v4 › Verificar plantillas».</span>`}</div>
@@ -1333,7 +1349,7 @@ VIEWS.nuevo = () => {
     ${ccpHTML()}
     ${TIPO_VALIDA[t] !== false ? '<div class="note info" style="font-size:13px"><b>¿Quién valida tu oficio?</b> Lo revisa la Mtra. Samara Grajales Coutiño o el Mtro. Víctor Hugo González Álvarez, según quién esté disponible primero. Lo autoriza la otra persona. No necesitas elegir: el sistema lo asigna.</div>'
       : `<div class="note" style="font-size:13px">${TIPO_ETQ[t]}: no requiere revisión ni autorización. La congruencia del contenido es responsabilidad de quien elabora. El número se asigna al emitirlo, sin horario de corte.</div>`}
-    <div class="btns"><button class="btn primary" type="submit" id="bReg">Registrar solicitud</button></div>
+    <div class="btns"><button class="btn primary" type="submit" id="bReg">${t === 'OFICIO' && esDirecto() && S.nuevo.directo !== false && m === 'plantilla' ? '⚡ Emitir oficio directo y asignar número' : 'Registrar solicitud'}</button></div>
   </form>`;
 };
 AFTER.nuevo = () => {
@@ -1366,6 +1382,8 @@ AFTER.nuevo = () => {
     }
   };
   f.addEventListener('input', onDest); f.addEventListener('change', onDest);
+  const cd = $('#nDirecto');
+  if (cd) cd.addEventListener('change', () => { S.nuevo.directo = cd.checked; const b = $('#bReg'); if (b) b.textContent = cd.checked && S.nuevo.modo === 'plantilla' ? '⚡ Emitir oficio directo y asignar número' : 'Registrar solicitud'; });
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const p = { tipo:S.nuevo.tipo, modo:S.nuevo.modo, origen:$('#nOrigen').value, destinatario:$('#nDest').value, cargoDestinatario:$('#nCargoD').value, direccion:$('#nDir').value, asunto:$('#nAsunto').value, firma:$('#nFirma').value, cargoFirma:$('#nCargoF').value, cuerpo:$('#nCuerpo').value, ccp:(S.nuevo.ccp || []).filter(c => c.nombre.trim()), destinatarios:(S.nuevo.dests || []).filter(d => d.nombre.trim()) };
@@ -1374,8 +1392,9 @@ AFTER.nuevo = () => {
       if (p.destinatarios.length < antes) toast('Se omitió un destinatario repetido.'); }
     const falta = [['destinatario', 'Destinatario'], ['direccion', 'Dirección'], ['asunto', 'Asunto']].find(([k]) => !p[k].trim());
     if (falta) return toast('Completa el campo «' + falta[1] + '».', true);
+    p.directo = !!($('#nDirecto') && $('#nDirecto').checked);
     const btn = $('#bReg');
-    try { const r = await conBoton(btn, () => api('registrarSolicitud', p)); upsert(r.registro); S.ultima = r.registro; S.nuevo.ccp = []; S.nuevo.dests = []; S.nuevo.tipo = ''; S.nuevo.origen = ''; S.nuevo.ok = false; renderTabs(); render(); toast('Solicitud ' + r.registro.id + ' registrada'); }
+    try { const r = await conBoton(btn, () => api('registrarSolicitud', p)); upsert(r.registro); S.ultima = r.registro; S.nuevo.ccp = []; S.nuevo.dests = []; S.nuevo.tipo = ''; S.nuevo.origen = ''; S.nuevo.ok = false; S.nuevo.directo = true; renderTabs(); render(); toast(r.folio ? 'Oficio emitido · número ' + r.folio : 'Solicitud ' + r.registro.id + ' registrada'); }
     catch (err){ toast(err.message, true); }
   });
 };
@@ -1935,6 +1954,11 @@ function drawDrawer(r, hist){
       <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="cfEmit" style="margin-top:3px"> Confirmo que revisé el contenido y asumo la responsabilidad de su congruencia.</label>
       <div class="btns"><button class="btn primary" data-dr="emitir">Emitir y asignar número</button></div></div>`;
   }
+  if ((mio || isAdmin()) && r.tipo === 'OFICIO' && [E.BORRADOR, E.OBSERVADO, E.COLA].includes(r.estado) && esDirecto())
+    a += `<div class="act" style="border:2px solid #b3261e"><b style="color:#b3261e">⚡ Emisión directa (urgente)</b>
+      <span style="font-size:13px">Sin cola ni horario de cortes. Se asigna el número al momento${r.modo === 'plantilla' ? ' y se genera el PDF' : ''}; revisó y autorizó se asignan solos.</span>
+      ${r.modo === 'plantilla' && r.linkBorrador ? `<span>Verifica el texto en ${link(r.linkBorrador, 'Google Docs')} antes de emitir.</span>` : `<label class="drop"><input type="file" id="fileD" accept=".doc,.docx,.pdf"><span>Elegir el oficio final (Word o PDF)</span></label>`}
+      <div class="btns"><button class="btn danger" data-dr="emitir-directo">⚡ Emitir directo y asignar número</button></div></div>`;
   if (mio && [E.BORRADOR, E.OBSERVADO].includes(r.estado) && valida(r)){
     const ing = enVentana('INGRESO', n) || r.urgente;
     a += `<div class="act"><b>${r.estado === E.OBSERVADO ? 'Atender observaciones y reenviar a la cola' : 'Enviar a la cola de revisión'}</b>
@@ -2041,6 +2065,7 @@ async function drawerAction(a, btn){
     let res, msg;
     await conBoton(btn, async () => {
     if (a === 'emitir'){ const fi = $('#fileB'); const f = fi && fi.files[0] ? await readFile(fi) : (fi ? await readFile(fi) : null); res = await api('emitirSinValidacion', r.id, f, $('#cfEmit').checked); msg = 'Emitido con número ' + res.registro.folio; }
+    else if (a === 'emitir-directo'){ const fi = $('#fileD'); const f = fi ? await readFile(fi) : null; res = await api('emitirDirecto', r.id, f); msg = 'Oficio emitido directo · número ' + res.registro.folio; }
     else if (a === 'enviar'){ const fi = $('#fileB'); const f = fi ? await readFile(fi) : null; res = await api('enviarARevision', r.id, f, $('#cB').value); msg = res.programado ? 'Programada para el corte de ' + fmtCorte(res.programado) : 'Enviada a la cola de revisión'; }
     else if (a === 'revision-ok'){ res = await api('revisar', r.id, 'aprobar', $('#cV').value); msg = 'Revisado · pasa a la cola de autorización'; }
     else if (a === 'revision-dev'){ res = await api('revisar', r.id, 'devolver', $('#cV').value.trim()); msg = 'Devuelto con observaciones'; }
