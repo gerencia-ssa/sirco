@@ -1100,7 +1100,7 @@ const colaRev = () => S.regs.filter(r => !r.legado && r.estado === E.COLA && (!r
 const programadas = () => S.regs.filter(r => !r.legado && r.estado === E.COLA && r.fCola && new Date(r.fCola) > ahora());
 const URG_FIN = [E.AUTORIZADO, E.FINALIZADO, E.CANCELADO];
 const urgVivo = r => r.urgente && r.limiteUrgente && !r.folio && !URG_FIN.includes(r.estado);
-const urgPrimero = (a, b) => (urgVivo(b) ? 1 : 0) - (urgVivo(a) ? 1 : 0) || (urgVivo(a) && urgVivo(b) ? a.limiteUrgente.localeCompare(b.limiteUrgente) : 0);
+const urgPrimero = (a, b) => (urgVivo(b) ? 1 : 0) - (urgVivo(a) ? 1 : 0) || (urgVivo(a) && urgVivo(b) ? String(a.limiteUrgente || '').localeCompare(String(b.limiteUrgente || '')) : 0);
 function urgTexto(r){
   const m = Math.round((new Date(r.limiteUrgente) - ahora()) / 60000);
   return m >= 0 ? `Urgente · ${m} min` : `Urgente · vencido ${-m} min`;
@@ -1222,7 +1222,7 @@ VIEWS.inicio = () => {
     <div class="panel kpi"><div class="l">En trámite · rezagadas</div><div class="n">${vivos.length} <span style="font-size:18px;color:var(--bad)">· ${vivos.filter(rezagada).length}</span></div></div>
     <div class="panel kpi"><div class="l">Programadas al siguiente corte</div><div class="n">${programadas().length}</div></div>
   </div>
-  <div class="panel"><h3>Documentos en las colas</h3>${vivos.length ? tablaDocs(vivos.sort((a, b) => (rezagada(b) - rezagada(a)) || (a.fCola || '').localeCompare(b.fCola || '')), ['ident', 'asunto', 'origen', 'estado', 'sema', 'resp']) : '<div class="empty">No hay documentos en las colas.</div>'}</div>`;
+  <div class="panel"><h3>Documentos en las colas</h3>${vivos.length ? tablaDocs(vivos.sort((a, b) => (rezagada(b) - rezagada(a)) || String(a.fCola || '').localeCompare(String(b.fCola || ''))), ['ident', 'asunto', 'origen', 'estado', 'sema', 'resp']) : '<div class="empty">No hay documentos en las colas.</div>'}</div>`;
 };
 
 function tablaDocs(list, cols, opts = {}){
@@ -1455,7 +1455,7 @@ function agregarCcp(c){
 }
 function frecuentes(tipo){
   return (S.boot.catalogo || []).filter(c => !c.tipos || !c.tipos.length || c.tipos.includes(tipo))
-    .sort((a, b) => (b.ultimo || '').slice(0, 7).localeCompare((a.ultimo || '').slice(0, 7)) || (b.usos || 0) - (a.usos || 0)).slice(0, 6);
+    .sort((a, b) => String(b.ultimo || '').slice(0, 7).localeCompare(String(a.ultimo || '').slice(0, 7)) || (b.usos || 0) - (a.usos || 0)).slice(0, 6);
 }
 function frecuentesHTML(tipo){
   const l = frecuentes(tipo); if (!l.length) return '';
@@ -1474,7 +1474,7 @@ function rerenderNuevo(omitir){
 /* ---- Mis documentos ---- */
 VIEWS.mis = () => {
   const fil = { activos:r => ![E.FINALIZADO, E.CANCELADO].includes(r.estado), accion:r => [E.BORRADOR, E.OBSERVADO, E.AUTORIZADO].includes(r.estado), todos:() => true }[S.misFiltro];
-  const list = S.regs.filter(r => r.usuarioElabora === me().usuario).filter(fil).sort((a, b) => (b.fSolicitud || '').localeCompare(a.fSolicitud || ''));
+  const list = S.regs.filter(r => r.usuarioElabora === me().usuario).filter(fil).sort((a, b) => String(b.fSolicitud || '').localeCompare(String(a.fSolicitud || '')));
   return `<div class="view-head"><div><h2>Mis documentos</h2><p>Documentos que registraste con tu usuario.</p></div></div>
   <div class="filters">${[['activos', 'En proceso'], ['accion', 'Requieren mi acción'], ['todos', 'Todos']].map(([k, l]) => `<button class="fchip" data-mis="${k}" aria-pressed="${S.misFiltro === k}">${l}</button>`).join('')}</div>
   <div class="doc-list">${list.length ? list.map((r, i) => `<div class="doc" style="--i:${i}" data-open="${esc(key(r))}" tabindex="0" role="button">${stamp(r)}
@@ -1484,7 +1484,7 @@ VIEWS.mis = () => {
 
 /* ---- Cola de revisión ---- */
 VIEWS.revision = () => {
-  const ab = enVentana('REVISION', ahora()), cola = colaRev().sort((a, b) => urgPrimero(a, b) || (a.fCola || '').localeCompare(b.fCola || '')), mias = misRevisiones().sort(urgPrimero), prog = programadas();
+  const ab = enVentana('REVISION', ahora()), cola = colaRev().sort((a, b) => urgPrimero(a, b) || String(a.fCola || '').localeCompare(String(b.fCola || ''))), mias = misRevisiones().sort(urgPrimero), prog = programadas();
   const otras = S.regs.filter(r => r.estado === E.REVISION && r.revisorEmail !== me().usuario);
   const n = [...S.sel].filter(k => mias.some(r => key(r) === k)).length;
   return `<div class="view-head"><div><h2>Cola de revisión</h2><p>Atiende los documentos en orden de llegada. Al presionar «Comenzar revisión», el documento queda a tu cargo y la otra persona ya no lo verá como pendiente.</p></div></div>
@@ -1501,7 +1501,7 @@ VIEWS.revision = () => {
 
 /* ---- Cola de autorización ---- */
 VIEWS.autorizacion = () => {
-  const ab = enVentana('AUTORIZACION', ahora()), list = colaAut().sort((a, b) => urgPrimero(a, b) || (a.fEnvioAut || '').localeCompare(b.fEnvioAut || ''));
+  const ab = enVentana('AUTORIZACION', ahora()), list = colaAut().sort((a, b) => urgPrimero(a, b) || String(a.fEnvioAut || '').localeCompare(String(b.fEnvioAut || '')));
   const mias = S.regs.filter(r => r.estado === E.AUTORIZACION && r.revisorEmail === me().usuario);
   const n = [...S.sel].filter(k => list.some(r => key(r) === k)).length;
   const sig = { OFICIO:`${sigNum('OFICIO', 'CENTRAL')}</b> en Nivel Central y <b>${sigNum('OFICIO', 'DISTRITOS')}</b> en Distritos de Salud<b>` };
@@ -1533,7 +1533,7 @@ function filtrarRegistro(omitir){
 }
 VIEWS.registro = () => {
   const f = S.filt, oficial = f.vista === 'oficial';
-  const list = filtrarRegistro().sort((a, b) => oficial ? (libroDe(a).localeCompare(libroDe(b)) || a.tipo.localeCompare(b.tipo) || parseInt(b.folio) - parseInt(a.folio)) : (b.fSolicitud || '').localeCompare(a.fSolicitud || ''));
+  const list = filtrarRegistro().sort((a, b) => oficial ? (libroDe(a).localeCompare(libroDe(b)) || String(a.tipo || '').localeCompare(String(b.tipo || '')) || parseInt(b.folio) - parseInt(a.folio)) : String(b.fSolicitud || '').localeCompare(String(a.fSolicitud || '')));
   const cuenta = (campo, fn) => { const m = {}; filtrarRegistro(campo).forEach(r => { const k = fn(r); m[k] = (m[k] || 0) + 1; m[''] = (m[''] || 0) + 1; }); return m; };
   const cLib = cuenta('libro', libroDe), cTip = cuenta('tipo', r => r.tipo), cEst = cuenta('estado', r => r.estado);
   const origenes = f.libro === 'CENTRAL' ? [] : S.boot.origenes.filter(o => o !== S.boot.origenCentral);
@@ -1597,7 +1597,7 @@ VIEWS.repositorio = () => {
   const base = S.regs.filter(r => r.folio && r.estado === E.FINALIZADO);
   const list = base.filter(r => (!f.tipo || r.tipo === f.tipo) && (!f.origen || (r.origen || '') === f.origen) &&
     (!q || [r.folio, r.asunto, r.destinatario, r.firma, r.elabora, r.archivoAcuse].join(' ').toLowerCase().includes(q)))
-    .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || a.tipo.localeCompare(b.tipo));
+    .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || String(a.tipo || '').localeCompare(String(b.tipo || '')));
   const sinArchivo = base.filter(r => !r.linkAcuse).length;
   return `<div class="view-head"><div><h2>Repositorio de oficios</h2><p>Oficios, notas informativas y memorándums ${cfgc().anio} con sello de recibido (acuse). Se alimenta en automático cuando quien elabora carga el oficio sellado; también incluye los registros anteriores al aplicativo.</p></div></div>
   <div class="filters">${[['', 'Todos'], ['OFICIO', 'Oficios'], ['NOTA', 'Notas informativas'], ['MEMO', 'Memorándums']].map(([k, l]) => `<button class="fchip" data-qtipo="${k}" aria-pressed="${f.tipo === k}">${l}</button>`).join('')}
@@ -1746,9 +1746,9 @@ AFTER.avisos = () => {
 VIEWS.urgentes = () => {
   const min = S.boot.urgenteMin || 60;
   const elegibles = S.regs.filter(r => !r.legado && valida(r) && !r.folio && [E.BORRADOR, E.COLA, E.REVISION, E.OBSERVADO, E.AUTORIZACION].includes(r.estado) && !urgVivo(r))
-    .sort((a, b) => (b.fSolicitud || '').localeCompare(a.fSolicitud || ''));
+    .sort((a, b) => String(b.fSolicitud || '').localeCompare(String(a.fSolicitud || '')));
   const vivos = urgentesVivos();
-  const hechos = S.regs.filter(r => !r.legado && r.urgente && r.limiteUrgente && !urgVivo(r)).sort((a, b) => (b.limiteUrgente || '').localeCompare(a.limiteUrgente || '')).slice(0, 15);
+  const hechos = S.regs.filter(r => !r.legado && r.urgente && r.limiteUrgente && !urgVivo(r)).sort((a, b) => String(b.limiteUrgente || '').localeCompare(String(a.limiteUrgente || ''))).slice(0, 15);
   const aTiempo = hechos.filter(r => r.fAutorizacion && new Date(r.fAutorizacion) <= new Date(r.limiteUrgente)).length;
   const donde = r => ({ [E.BORRADOR]:'Borrador · quien elabora debe enviarlo', [E.OBSERVADO]:'Con observaciones · quien elabora debe corregir', [E.COLA]:'En cola · falta tomar revisión', [E.REVISION]:'En revisión con ' + (r.revisorEmail || '—'), [E.AUTORIZACION]:'Por autorizar' }[r.estado] || r.estado);
   return `<div class="view-head"><div><h2>Oficios urgentes</h2><p>Un oficio urgente entra de inmediato a la cola, sin horario de cortes, y debe <b>revisarse y autorizarse en ${min} minutos</b>. Se avisa por correo a quienes revisan y autorizan, y a quien elabora. El número se asigna al autorizar.</p></div></div>
